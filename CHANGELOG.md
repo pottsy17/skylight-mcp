@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-11-29
+
+### Fixed
+
+- **`create_list` works again, and `update_list` actually changes the list.** Both sent a JSON:API-wrapped body. Skylight rejects that on create with a 422 (`Label can't be blank, Kind can't be blank, Color can't be blank`), so no list could be created through this server. The body is now flat. Skylight also requires every list to have a color and only accepts a hex value, so `color` now takes a name from `get_colors` ("Deep River") or a hex value ("#00526D"), and `create_list` picks one when you leave it out. Verified on a live frame: create, rename, recolor by name, delete. Found and first fixed by @ryancollier ([fergbrain/skylight-mcp#16](https://github.com/fergbrain/skylight-mcp/pull/16)).
+- **`get_colors` returns the colors.** `/api/colors` returns plain `{ name, hex }` objects, not JSON:API resources; the tool read `id` and `attributes` that are not there. It now prints `name: hex`. Same PR, same credit.
+- **`update_chore` with `applyToSeries` finds the right series for chores that have a time of day.** Those occurrence IDs carry a time suffix (`100876031-2026-08-25-0600`); the old date-suffix stripping kept the year and sent the update to a template that does not exist. Found and first fixed by @samabenie1 ([fergbrain/skylight-mcp#13](https://github.com/fergbrain/skylight-mcp/pull/13)). Unit-tested; not yet exercised against a live frame.
+
+### Added
+
+- **`CONTRIBUTING.md`.** How changes get reviewed and merged here, what "verified" has to mean for an API nobody documents, and where AI-assisted work stands.
+
 ## [2.3.0] - 2026-10-02
 
 ### Added
