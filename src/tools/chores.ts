@@ -7,6 +7,22 @@ import { getTodayDate, getDateOffset, parseDate, parseTime, formatDateForDisplay
 import { formatErrorForMcp } from "../utils/errors.js";
 import { getConfig } from "../config.js";
 
+/**
+ * Base template ID for a recurring chore occurrence.
+ *
+ * Occurrence IDs are "{templateId}-YYYY-MM-DD" or, for chores with a time of
+ * day, "{templateId}-YYYY-MM-DD-HHMM" (e.g. "100876031-2026-08-25-0600").
+ * The old `split("-").slice(0, -3)` only handled the date-only form; on a
+ * time-suffixed ID it kept the year ("100876031-2026") and the series update
+ * went to a template that does not exist. A bare ID is returned unchanged.
+ *
+ * Found and first fixed by @samabenie1 (fergbrain/skylight-mcp PR #13).
+ */
+export function choreTemplateId(choreId: string): string {
+  const match = choreId.match(/^(.+?)-\d{4}-\d{2}-\d{2}(?:-\d{3,4})?$/);
+  return match ? match[1] : choreId;
+}
+
 export function registerChoreTools(server: McpServer): void {
   // get_chores tool
   server.tool(
@@ -397,8 +413,7 @@ Returns: The updated chore details.`,
             };
           }
 
-          // Extract the base template ID by removing the date suffix
-          const templateId = choreId.split("-").slice(0, -3).join("-") || choreId;
+          const templateId = choreTemplateId(choreId);
 
           const templateUpdates: Parameters<typeof updateChoreTemplate>[1] = {};
           if (summary !== undefined) templateUpdates.summary = summary;
