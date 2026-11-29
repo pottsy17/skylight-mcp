@@ -81,19 +81,11 @@ export async function findListByType(
 export async function createList(
   label: string,
   kind: "shopping" | "to_do",
-  color?: string
+  color: string
 ): Promise<ListResource> {
   const client = getClient();
-  const request: CreateListRequest = {
-    data: {
-      type: "list",
-      attributes: {
-        label,
-        kind,
-        color: color ?? null,
-      },
-    },
-  };
+  // Flat body + required hex color: see CreateListRequest.
+  const request: CreateListRequest = { label, kind, color };
   const response = await client.post<ListResponse>("/api/frames/{frameId}/lists", request);
   return response.data;
 }
@@ -103,15 +95,11 @@ export async function createList(
  */
 export async function updateList(
   listId: string,
-  updates: { label?: string; kind?: "shopping" | "to_do"; color?: string | null }
+  updates: UpdateListRequest
 ): Promise<ListResource> {
   const client = getClient();
-  const request: UpdateListRequest = {
-    data: {
-      type: "list",
-      attributes: updates,
-    },
-  };
+  // Flat body, same as create.
+  const request: UpdateListRequest = updates;
   const response = await client.request<ListResponse>(`/api/frames/{frameId}/lists/${listId}`, {
     method: "PUT",
     body: request,

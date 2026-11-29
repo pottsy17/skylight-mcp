@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
+import { resolveListColor } from "../api/endpoints/misc.js";
 import {
   getLists,
   getListWithItems,
@@ -349,17 +350,21 @@ Use this when:
 Parameters:
 - label (required): Name of the list (e.g., "Vacation Packing", "Weekly Groceries")
 - kind (required): "shopping" for grocery/shopping lists, "to_do" for task lists
-- color: Optional color for the list
+- color: Optional. A color name from get_colors (e.g. "Deep River") or a hex value (e.g. "#00526D").
+  Skylight requires every list to have a color, so one is picked automatically if you leave it out.
 
 Returns: The created list details.`,
     {
       label: z.string().describe("Name of the list (e.g., 'Vacation Packing')"),
       kind: z.enum(["shopping", "to_do"]).describe("Type of list: 'shopping' or 'to_do'"),
-      color: z.string().optional().describe("Optional color for the list"),
+      color: z
+        .string()
+        .optional()
+        .describe("Color name from get_colors or a hex value like #00526D. Picked automatically if omitted."),
     },
     async ({ label, kind, color }) => {
       try {
-        const list = await createList(label, kind, color);
+        const list = await createList(label, kind, await resolveListColor(color));
         return {
           content: [
             {
@@ -391,7 +396,7 @@ Parameters:
 - listName: Name of the list to update (alternative to listId)
 - label: New name for the list
 - kind: New type ("shopping" or "to_do")
-- color: New color for the list
+- color: New color for the list: a name from get_colors or a hex value
 
 Returns: The updated list details.`,
     {
@@ -411,10 +416,10 @@ Returns: The updated list details.`,
           };
         }
 
-        const updates: { label?: string; kind?: "shopping" | "to_do"; color?: string | null } = {};
+        const updates: Parameters<typeof updateList>[1] = {};
         if (label !== undefined) updates.label = label;
         if (kind !== undefined) updates.kind = kind;
-        if (color !== undefined) updates.color = color;
+        if (color !== undefined) updates.color = color === null ? null : await resolveListColor(color);
 
         const updated = await updateList(resolved.id, updates);
         return {

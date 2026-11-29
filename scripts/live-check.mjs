@@ -87,52 +87,55 @@ if (!pending) {
   }
 }
 
-// 3. Lists + colors: which request shape does the API actually take?
-// Evidence-gathering for the fix proposed in fergbrain/skylight-mcp PR #16
-// (@ryancollier). Creates up to two lists named "zz MCP probe ..." and deletes them.
-console.log("\n=== 3. List create shape + colors shape ===");
-const goLists = await ask('Create and delete a test list called "zz MCP probe"? [y/N] ');
+// 3. Lists: create (auto color) -> rename -> recolor by name -> delete, through
+// the same functions the MCP tools call. Shapes were captured live 2026-11-29:
+// flat body required, color required and must be hex, /api/colors is {data:[{name,hex}]}.
+console.log("\n=== 3. List create / rename / recolor ===");
+const goLists = await ask('Create, rename and delete a test list called "zz MCP probe"? [y/N] ');
 if (goLists.toLowerCase() === "y") {
-  const { getClient } = await import(`${D}api/client.js`);
-  const { getLists, deleteList } = await import(`${D}api/endpoints/lists.js`);
-  const client = getClient();
-  const short = (v) => JSON.stringify(v)?.slice(0, 300);
-
-  let hex;
+  const { getLists, createList, updateList, deleteList } = await import(`${D}api/endpoints/lists.js`);
+  const { getColors, resolveListColor } = await import(`${D}api/endpoints/misc.js`);
+  const stamp = Date.now() % 100000;
+  const find = async (id) => (await getLists()).find((l) => l.id === id)?.attributes;
+  const step = (name, pass, detail) => {
+    ok &&= pass;
+    console.log(`${name}: ${pass ? "PASS" : "FAIL"}  ${detail}`);
+  };
+  let id;
   try {
-    const colors = await client.get("/api/colors");
-    const first = (Array.isArray(colors) ? colors : colors?.data)?.[0];
-    console.log(`colors: top-level is ${Array.isArray(colors) ? "an array" : "an object with keys " + Object.keys(colors ?? {})}`);
-    console.log(`colors: first entry = ${short(first)}`);
-    hex = first?.hex ?? first?.attributes?.hex;
-  } catch (e) {
-    console.log(`colors: request FAILED: ${e?.message}`);
-  }
+    const colors = await getColors();
+    step("colors readable", colors.length > 0 && !!colors[0].hex, `${colors.length} colors, first = ${JSON.stringify(colors[0])}`);
+    const second = colors.find((c) => c.name && c.hex && c.hex !== colors[0].hex);
 
-  const attempts = [
-    ["wrapped (what 2.3.0 sends)", (label) => ({ data: { type: "list", attributes: { label, kind: "to_do", color: null } } })],
-    ["flat, no color", (label) => ({ label, kind: "to_do" })],
-    ["flat, with color", (label) => ({ label, kind: "to_do", color: hex })],
-  ];
-  for (const [name, body] of attempts) {
-    const label = `zz MCP probe ${name.split(/[ ,]/)[0]} ${Date.now() % 100000}`;
-    let result;
-    try {
-      const res = await client.post("/api/frames/{frameId}/lists", body(label));
-      result = `accepted, response = ${short(res)}`;
-    } catch (e) {
-      result = `REJECTED: ${e?.message}`;
+    const made = await createList(`zz MCP probe ${stamp}`, "to_do", await resolveListColor(undefined));
+    id = made.id;
+    let now = await find(id);
+    step("create with auto color", now?.label === `zz MCP probe ${stamp}`, `label="${now?.label}" color=${now?.color}`);
+
+    await updateList(id, { label: `zz MCP probe ${stamp} renamed` });
+    now = await find(id);
+    step("rename", now?.label === `zz MCP probe ${stamp} renamed`, `label="${now?.label}"`);
+
+    if (second) {
+      await updateList(id, { color: await resolveListColor(second.name) });
+      now = await find(id);
+      step(`recolor by name ("${second.name}")`, now?.color?.toLowerCase() === second.hex.toLowerCase(), `color=${now?.color}, wanted ${second.hex}`);
+    } else {
+      console.log("recolor: skipped (only one color available)");
     }
-    const made = (await getLists()).filter((l) => l.attributes.label === label);
-    console.log(`- ${name}: ${result}\n    list with that exact name exists afterwards: ${made.length ? "YES" : "NO"}`);
-    for (const l of made) {
-      await deleteList(l.id);
-      console.log(`    cleaned up list ${l.id}`);
+  } catch (e) {
+    step("list flow", false, `threw: ${e?.message}`);
+  } finally {
+    if (id) {
+      try {
+        await deleteList(id);
+      } catch (e) {
+        console.log(`delete threw: ${e?.message}`);
+      }
     }
+    const leftovers = (await getLists()).filter((l) => String(l.attributes.label).startsWith("zz MCP probe"));
+    step("cleanup", leftovers.length === 0, leftovers.length ? `LEFT BEHIND, delete by hand: ${leftovers.map((l) => l.attributes.label).join(", ")}` : "no probe lists left");
   }
-  const leftovers = (await getLists()).filter((l) => String(l.attributes.label).startsWith("zz MCP probe"));
-  console.log(leftovers.length ? `LEFTOVER probe lists to delete by hand: ${leftovers.map((l) => l.attributes.label).join(", ")}` : "No probe lists left behind.");
-  console.log("Paste section 3 to Claude either way; it decides the list fix.");
 } else {
   console.log("Skipped.");
 }

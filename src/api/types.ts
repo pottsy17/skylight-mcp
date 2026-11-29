@@ -215,26 +215,20 @@ export interface CreateTaskBoxItemRequest {
 }
 
 // List request types
+// List create/update take a FLAT body, not JSON:API. Verified live 2026-11-29:
+// the wrapped shape is rejected with 422 "Label can't be blank, Kind can't be
+// blank, Color can't be blank", and a flat body without a color is rejected
+// with 422 "Color can't be blank, Color is invalid". Color must be a hex value.
 export interface CreateListRequest {
-  data: {
-    type: "list";
-    attributes: {
-      label: string;
-      kind: "shopping" | "to_do";
-      color?: string | null;
-    };
-  };
+  label: string;
+  kind: "shopping" | "to_do";
+  color: string;
 }
 
 export interface UpdateListRequest {
-  data: {
-    type: "list";
-    attributes: Partial<{
-      label: string;
-      kind: "shopping" | "to_do";
-      color: string | null;
-    }>;
-  };
+  label?: string;
+  kind?: "shopping" | "to_do";
+  color?: string | null;
 }
 
 // List item request types
